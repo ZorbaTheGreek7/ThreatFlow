@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ThreatFlow File Import Test</title>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+            background: #f5f5f5;
+        }
+        .container {
+            background: white;
+            padding: 30px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        .test-section {
+            margin: 20px 0;
+            padding: 20px;
+            border: 1px solid #e0e0e0;
+            border-radius: 6px;
+            background: #fafafa;
+        }
+        button {
+            background: #3b82f6;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 6px;
+            cursor: pointer;
+            margin: 5px;
+        }
+        button:hover {
+            background: #2563eb;
+        }
+        button:disabled {
+            background: #9ca3af;
+            cursor: not-allowed;
+        }
+        .log {
+            background: #1f2937;
+            color: #f3f4f6;
+            padding: 15px;
+            border-radius: 6px;
+            font-family: 'Courier New', monospace;
+            font-size: 12px;
+            max-height: 300px;
+            overflow-y: auto;
+            white-space: pre-wrap;
+        }
+        .success { color: #10b981; }
+        .error { color: #ef4444; }
+        .warning { color: #f59e0b; }
+        .info { color: #3b82f6; }
+        input[type="file"] {
+            margin: 10px 0;
+            padding: 10px;
+            border: 2px dashed #d1d5db;
+            border-radius: 6px;
+            width: 100%;
+        }
+        .status {
+            padding: 10px;
+            border-radius: 6px;
+            margin: 10px 0;
+        }
+        .status.success { background: #d1fae5; color: #065f46; }
+        .status.error { background: #fee2e2; color: #991b1b; }
+        .status.warning { background: #fef3c7; color: #92400e; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🔧 ThreatFlow File Import Test</h1>
+        <p>This page tests the file import functionality independently of the main application.</p>
+        
+        <div class="test-section">
+            <h3>📁 File Import Test</h3>
+            <input type="file" id="fileInput" accept=".json" />
+            <button onclick="triggerFileSelect()">Select File</button>
+            <button onclick="testWithSampleData()">Test with Sample Data</button>
+            <button onclick="clearLog()">Clear Log</button>
+            
+            <div id="status" class="status" style="display: none;"></div>
+        </div>
+        
+        <div class="test-section">
+            <h3>📊 Test Log</h3>
+            <div id="log" class="log">Ready to test file import functionality...\n</div>
+        </div>
+        
+        <div class="test-section">
+            <h3>🎯 Quick Tests</h3>
+            <button onclick="runAllTests()">Run All Tests</button>
+            <button onclick="testImportFunction()">Test Import Function</button>
+            <button onclick="testFileReader()">Test FileReader API</button>
+            <button onclick="testJSONParsing()">Test JSON Parsing</button>
+        </div>
+    </div>
+
+    <script>
+        // Logging utility
+        function log(message, type = 'info') {
+            const timestamp = new Date().toLocaleTimeString();
+            const logElement = document.getElementById('log');
+            const colorClass = type;
+            logElement.innerHTML += `<span class="${colorClass}">[${timestamp}] [${type.toUpperCase()}] ${message}</span>\n`;
+            logElement.scrollTop = logElement.scrollHeight;
+            console.log(`[${timestamp}] [${type.toUpperCase()}] ${message}`);
+        }
+
+        function showStatus(message, type) {
+            const statusElement = document.getElementById('status');
+            statusElement.textContent = message;
+            statusElement.className = `status ${type}`;
+            statusElement.style.display = 'block';
+        }
+
+        function clearLog() {
+            document.getElementById('log').innerHTML = 'Log cleared...\n';
+            document.getElementById('status').style.display = 'none';
+        }
+
+        // Sample threat model data
+        const sampleThreatModel = {
+            "id": "test-model-001",
+            "name": "Test Web Application Threat Model",
+            "description": "A test threat model for debugging file import",
+            "version": "1.0.0",
+            "owner": "Test User",
+            "elements": [
+                {
+                    "id": "user-001",
+                    "type": "external_entity",
+                    "label": "Web User",
+                    "description": "End users accessing the web application",
+                    "position": { "x": 100, "y": 100 },
+                    "size": { "width": 120, "height": 80 },
+                    "threats": [],
+                    "properties": { "color": "#3b82f6", "icon": "user" },
+                    "metadata": {
+                        "createdAt": new Date().toISOString(),
+                        "updatedAt": new Date().toISOString(),
+                        "version": 1
+                    }
+                }
+            ],
+            "flows": [],
+            "threats": [],
+            "controls": [],
+            "boundaries": [],
+            "metadata": {
+                "createdAt": new Date().toISOString(),
+                "updatedAt": new Date().toISOString(),
+                "tags": [],
+                "classification": "internal"
+            },
+            "assumptions": [],
+            "outOfScope": []
+        };
+
+        // Import function (simplified version of the one in exportUtils.ts)
+        function importFromJSON(jsonString) {
+            try {
+                const data = JSON.parse(jsonString);
+                
+                // Validate required fields
+                const requiredFields = ['id', 'name', 'description', 'version', 'elements', 'flows'];
+                const missingFields = requiredFields.filter(field => !(field in data));
+                
+                if (missingFields.length > 0) {
+                    return {
+                        success: false,
+                        errors: [`Missing required fields: ${missingFields.join(', ')}`]
+                    };
+                }
+
+                // Convert date strings back to Date objects
+                if (data.metadata) {
+                    if (data.metadata.createdAt) {
+                        data.metadata.createdAt = new Date(data.metadata.createdAt);
+                    }
+                    if (data.metadata.updatedAt) {
+                        data.metadata.updatedAt = new Date(data.metadata.updatedAt);
+                    }
+                }
+
+                return {
+                    success: true,
+                    model: data
+                };
+            } catch (error) {
+                return {
+                    success: false,
+                    errors: [`Failed to parse JSON: ${error.message}`]
+                };
+            }
+        }
+
+        // File input handler
+        document.getElementById('fileInput').addEventListener('change', function(event) {
+            log('File selection started');
+            const file = event.target.files[0];
+            
+            if (!file) {
+                log('No file selected', 'warning');
+                showStatus('No file selected', 'warning');
+                return;
+            }
+
+            log(`Selected file: ${file.name}, Size: ${file.size}, Type: ${file.type}`);
+
+            const reader = new FileReader();
+            
+            reader.onload = function(e) {
+                log('File read completed');
+                const content = e.target.result;
+                
+                if (content) {
+                    log(`File content length: ${content.length}`);
+                    log(`First 200 characters: ${content.substring(0, 200)}`);
+                    
+                    try {
+                        const result = importFromJSON(content);
+                        log(`Import result: ${JSON.stringify(result, null, 2)}`);
+                        
+                        if (result.success && result.model) {
+                            log(`Successfully imported model: ${result.model.name}`, 'success');
+                            showStatus(`✅ Successfully imported: ${result.model.name}`, 'success');
+                        } else {
+                            log(`Failed to import model: ${result.errors?.join(', ')}`, 'error');
+                            showStatus(`❌ Import failed: ${result.errors?.join(', ')}`, 'error');
+                        }
+                    } catch (error) {
+                        log(`Error during import: ${error.message}`, 'error');
+                        showStatus(`❌ Import error: ${error.message}`, 'error');
+                    }
+                } else {
+                    log('No content in file', 'error');
+                    showStatus('❌ File appears to be empty', 'error');
+                }
+            };
+            
+            reader.onerror = function(error) {
+                log(`File reading error: ${error}`, 'error');
+                showStatus('❌ Error reading file', 'error');
+            };
+            
+            reader.readAsText(file);
+        });
+
+        // Test functions
+        function triggerFileSelect() {
+            document.getElementById('fileInput').click();
+        }
+
+        function testWithSampleData() {
+            log('Testing with sample data...');
+            const jsonString = JSON.stringify(sampleThreatModel, null, 2);
+            
+            log(`Sample data length: ${jsonString.length}`);
+            log(`Sample data preview: ${jsonString.substring(0, 200)}...`);
+            
+            const result = importFromJSON(jsonString);
+            log(`Import result: ${JSON.stringify(result, null, 2)}`);
+            
+            if (result.success) {
+                log('✅ Sample data import successful', 'success');
+                showStatus('✅ Sample data imported successfully', 'success');
+            } else {
+                log(`❌ Sample data import failed: ${result.errors?.join(', ')}`, 'error');
+                showStatus(`❌ Sample data import failed`, 'error');
+            }
+        }
+
+        function testImportFunction() {
+            log('Testing import function...');
+            
+            // Test with valid JSON
+            const validJson = '{"id":"test","name":"Test","description":"Test","version":"1.0","elements":[],"flows":[]}';
+            const validResult = importFromJSON(validJson);
+            
+            if (validResult.success) {
+                log('✅ Valid JSON import test passed', 'success');
+            } else {
+                log('❌ Valid JSON import test failed', 'error');
+            }
+            
+            // Test with invalid JSON
+            const invalidJson = '{"invalid": json}';
+            const invalidResult = importFromJSON(invalidJson);
+            
+            if (!invalidResult.success) {
+                log('✅ Invalid JSON rejection test passed', 'success');
+            } else {
+                log('❌ Invalid JSON should have been rejected', 'error');
+            }
+            
+            // Test with missing fields
+            const incompleteJson = '{"id":"test","name":"Test"}';
+            const incompleteResult = importFromJSON(incompleteJson);
+            
+            if (!incompleteResult.success) {
+                log('✅ Incomplete JSON rejection test passed', 'success');
+            } else {
+                log('❌ Incomplete JSON should have been rejected', 'error');
+            }
+        }
+
+        function testFileReader() {
+            log('Testing FileReader API...');
+            
+            if (typeof FileReader !== 'undefined') {
+                log('✅ FileReader API is available', 'success');
+                
+                // Test with a simple blob
+                const testData = 'Hello, World!';
+                const blob = new Blob([testData], { type: 'text/plain' });
+                const reader = new FileReader();
+                
+                reader.onload = function(e) {
+                    if (e.target.result === testData) {
+                        log('✅ FileReader test successful', 'success');
+                    } else {
+                        log('❌ FileReader test failed', 'error');
+                    }
+                };
+                
+                reader.onerror = function() {
+                    log('❌ FileReader error occurred', 'error');
+                };
+                
+                reader.readAsText(blob);
+            } else {
+                log('❌ FileReader API is not available', 'error');
+            }
+        }
+
+        function testJSONParsing() {
+            log('Testing JSON parsing...');
+            
+            try {
+                const testObj = { test: 'value', number: 123, array: [1, 2, 3] };
+                const jsonString = JSON.stringify(testObj);
+                const parsed = JSON.parse(jsonString);
+                
+                if (JSON.stringify(parsed) === jsonString) {
+                    log('✅ JSON parsing test successful', 'success');
+                } else {
+                    log('❌ JSON parsing test failed', 'error');
+                }
+            } catch (error) {
+                log(`❌ JSON parsing error: ${error.message}`, 'error');
+            }
+        }
+
+        function runAllTests() {
+            log('🚀 Running all tests...');
+            clearLog();
+            
+            setTimeout(() => testImportFunction(), 100);
+            setTimeout(() => testFileReader(), 200);
+            setTimeout(() => testJSONParsing(), 300);
+            setTimeout(() => testWithSampleData(), 400);
+            
+            setTimeout(() => {
+                log('🎯 All tests completed!', 'success');
+                showStatus('All tests completed - check log for results', 'success');
+            }, 500);
+        }
+
+        // Initialize
+        log('🔧 ThreatFlow File Import Test Page loaded');
+        log('Click "Run All Tests" to test all functionality');
+        log('Or use "Select File" to test with your own JSON file');
+    </script>
+</body>
+</html>
